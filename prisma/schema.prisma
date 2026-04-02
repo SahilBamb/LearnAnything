@@ -1,0 +1,443 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String    @default("Learner")
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  createdAt     DateTime  @default(now())
+
+  totalXp        Int       @default(0)
+  level          Int       @default(1)
+  currentStreak  Int       @default(0)
+  longestStreak  Int       @default(0)
+  lastActiveDate String?
+
+  topics           Topic[]
+  lessonNotes      LessonNote[]
+  accounts         Account[]
+  sessions         Session[]
+  xpEvents         XpEvent[]
+  userAchievements UserAchievement[]
+  chatMessages     ChatMessage[]
+  learningPaths    LearningPath[]
+  studyPlans       StudyPlan[]
+  groupMemberships GroupMember[]
+  discussionPosts  DiscussionPost[]
+}
+
+model XpEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int
+  source    String
+  sourceId  String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Topic {
+  id                    String    @id @default(cuid())
+  userId                String
+  rawPrompt             String
+  normalizedTitle       String?
+  normalizedDescription String?
+  subjectDomain         String?
+  scopeScore            Float?
+  difficultyEstimate    Float?
+  status                String    @default("created") // created, diagnostic_generating, diagnostic_ready, diagnostic_submitted, course_generating, course_ready, studying, final_exam_submitted, final_evaluation_in_progress, next_course_ready
+  createdAt             DateTime  @default(now())
+  archivedAt            DateTime?
+
+  user              User               @relation(fields: [userId], references: [id])
+  topicProfile      TopicProfile?
+  priorKnowledge    PriorKnowledge[]
+  diagnostics       Diagnostic[]
+  courses           Course[]
+  masteryHistory    MasteryHistory[]
+  chatMessages      ChatMessage[]
+
+  @@index([userId])
+}
+
+model TopicProfile {
+  id                 String    @id @default(cuid())
+  topicId            String    @unique
+  latestMasteryScore Float     @default(0)
+  confidenceScore    Float     @default(0)
+  breadthScore       Float     @default(0)
+  depthScore         Float     @default(0)
+  lastEvaluatedAt    DateTime?
+  activeCourseId     String?
+
+  topic Topic @relation(fields: [topicId], references: [id])
+}
+
+model PriorKnowledge {
+  id        String   @id @default(cuid())
+  topicId   String
+  rawText   String
+  createdAt DateTime @default(now())
+
+  topic Topic @relation(fields: [topicId], references: [id])
+
+  @@index([topicId])
+}
+
+model Diagnostic {
+  id               String   @id @default(cuid())
+  topicId          String
+  versionNumber    Int      @default(1)
+  generatedByModel String?
+  questionsJson    String   // JSON string of questions array
+  status           String   @default("generated") // generated, in_progress, submitted, evaluated
+  createdAt        DateTime @default(now())
+
+  topic      Topic                  @relation(fields: [topicId], references: [id])
+  responses  DiagnosticResponse[]
+  evaluation DiagnosticEvaluation?
+
+  @@index([topicId])
+}
+
+model DiagnosticResponse {
+  id           String   @id @default(cuid())
+  diagnosticId String
+  questionId   String
+  answerText   String
+  createdAt    DateTime @default(now())
+
+  diagnostic Diagnostic @relation(fields: [diagnosticId], references: [id])
+
+  @@index([diagnosticId])
+}
+
+model DiagnosticEvaluation {
+  id                    String   @id @default(cuid())
+  diagnosticId          String   @unique
+  evaluatedByModel      String?
+  strengthsJson         String   // JSON array
+  weaknessesJson        String   // JSON array
+  misconceptionFlagsJson String  // JSON array
+  reasoningQualityScore Float
+  estimatedMasteryScore Float
+  summaryText           String
+  createdAt             DateTime @default(now())
+
+  diagnostic Diagnostic @relation(fields: [diagnosticId], references: [id])
+}
+
+model Course {
+  id                   String   @id @default(cuid())
+  topicId              String
+  versionNumber        Int      @default(1)
+  sourceEvaluationType String   // "diagnostic" or "final_exam"
+  sourceEvaluationId   String
+  title                String
+  summary              String
+  goalsJson            String   // JSON array
+  masteryTargetMin     Float?
+  masteryTargetMax     Float?
+  status               String   @default("draft") // draft, ready, active, completed, archived
+  createdAt            DateTime @default(now())
+
+  topic     Topic      @relation(fields: [topicId], references: [id])
+  sections  Section[]
+  finalExam FinalExam?
+
+  @@index([topicId])
+}
+
+model Section {
+  id                    String @id @default(cuid())
+  courseId              String
+  orderIndex            Int
+  title                 String
+  description           String
+  learningObjectivesJson String // JSON array
+
+  course   Course           @relation(fields: [courseId], references: [id])
+  lessons  Lesson[]
+  problems SectionProblem[]
+
+  @@index([courseId])
+}
+
+model Lesson {
+  id               String @id @default(cuid())
+  sectionId        String
+  orderIndex       Int
+  title            String
+  contentMarkdown  String
+  examplesJson     String? // JSON array
+  keyTakeawaysJson String? // JSON array
+
+  section    Section      @relation(fields: [sectionId], references: [id])
+  notes      LessonNote[]
+  flashcards Flashcard[]
+
+  @@index([sectionId])
+}
+
+model LessonNote {
+  id        String   @id @default(cuid())
+  lessonId  String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson Lesson @relation(fields: [lessonId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([lessonId, userId])
+  @@index([lessonId])
+}
+
+model SectionProblem {
+  id           String @id @default(cuid())
+  sectionId    String
+  orderIndex   Int
+  prompt       String
+  hiddenAnswer String
+  explanation  String
+
+  section Section @relation(fields: [sectionId], references: [id])
+
+  @@index([sectionId])
+}
+
+model FinalExam {
+  id            String   @id @default(cuid())
+  courseId      String   @unique
+  questionsJson String   // JSON array of questions
+  createdAt     DateTime @default(now())
+
+  course     Course              @relation(fields: [courseId], references: [id])
+  responses  FinalExamResponse[]
+  evaluation FinalExamEvaluation?
+}
+
+model FinalExamResponse {
+  id          String   @id @default(cuid())
+  finalExamId String
+  questionId  String
+  answerText  String
+  createdAt   DateTime @default(now())
+
+  finalExam FinalExam @relation(fields: [finalExamId], references: [id])
+
+  @@index([finalExamId])
+}
+
+model FinalExamEvaluation {
+  id                        String   @id @default(cuid())
+  finalExamId               String   @unique
+  evaluatedByModel          String?
+  score                     Float
+  masteryDelta              Float
+  strengthsJson             String   // JSON array
+  remainingGapsJson         String   // JSON array
+  recommendedNextTopicsJson String   // JSON array
+  nextCourseSummary         String
+  nextCourseDirection       String   @default("deepen") // deepen, broaden, remediate, advance
+  createdAt                 DateTime @default(now())
+
+  finalExam FinalExam @relation(fields: [finalExamId], references: [id])
+}
+
+model MasteryHistory {
+  id              String   @id @default(cuid())
+  topicId         String
+  sourceType      String   // "diagnostic" or "final_exam"
+  sourceId        String
+  score           Float
+  breadthScore    Float
+  depthScore      Float
+  confidenceScore Float
+  createdAt       DateTime @default(now())
+
+  topic Topic @relation(fields: [topicId], references: [id])
+
+  @@index([topicId])
+}
+
+model Flashcard {
+  id        String   @id @default(cuid())
+  lessonId  String
+  front     String
+  back      String
+  createdAt DateTime @default(now())
+
+  lesson  Lesson           @relation(fields: [lessonId], references: [id])
+  reviews FlashcardReview[]
+
+  easeFactor  Float    @default(2.5)
+  interval    Int      @default(0)
+  repetitions Int      @default(0)
+  nextReview  DateTime @default(now())
+
+  @@index([lessonId])
+  @@index([nextReview])
+}
+
+model FlashcardReview {
+  id          String   @id @default(cuid())
+  flashcardId String
+  quality     Int      // 0-5 SM-2 quality rating
+  createdAt   DateTime @default(now())
+
+  flashcard Flashcard @relation(fields: [flashcardId], references: [id])
+
+  @@index([flashcardId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String?
+  role      String   // "user" | "assistant"
+  content   String
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic? @relation(fields: [topicId], references: [id])
+
+  @@index([userId, topicId])
+  @@index([createdAt])
+}
+
+model LearningPath {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String
+  topicsJson  String   // JSON: [{title, description, order, topicId?}]
+  status      String   @default("active") // active, completed, archived
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model StudyPlan {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  goalsJson     String   // JSON: [{day, tasks:[{type, description, topicId?, done}]}]
+  durationDays  Int
+  startDate     String
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model StudyGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  topic       String
+  inviteCode  String   @unique
+  createdById String
+  createdAt   DateTime @default(now())
+
+  members GroupMember[]
+  posts   DiscussionPost[]
+
+  @@index([inviteCode])
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  userId   String
+  role     String   @default("member") // "owner" | "member"
+  joinedAt DateTime @default(now())
+
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model DiscussionPost {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  parentId  String?
+  content   String
+  createdAt DateTime @default(now())
+
+  group   StudyGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  DiscussionPost?  @relation("PostReplies", fields: [parentId], references: [id])
+  replies DiscussionPost[] @relation("PostReplies")
+
+  @@index([groupId])
+  @@index([parentId])
+}

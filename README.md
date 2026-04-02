@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LearnAnything
 
-## Getting Started
+AI-powered adaptive learning platform that acts as a personalized tutor and curriculum engine. Tell it what you want to learn, take a diagnostic, and get a custom course built around your gaps.
 
-First, run the development server:
+## Quick Start
 
 ```bash
+# Install dependencies
+npm install
+
+# Set up your environment
+cp .env .env.local
+# Edit .env.local and add your OpenAI API key
+
+# Run database migrations
+npx prisma migrate dev
+
+# Generate Prisma client
+npx prisma generate
+
+# Start development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to start learning.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment Variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | SQLite database path (default: `file:./prisma/dev.db`) |
+| `OPENAI_API_KEY` | Your OpenAI API key (required for AI features) |
 
-## Learn More
+## How It Works
 
-To learn more about Next.js, take a look at the following resources:
+1. **Tell us what you want to learn** — enter any topic
+2. **Share what you know** — describe your existing knowledge
+3. **Take a diagnostic** — answer open-ended questions to assess your level
+4. **Get a personalized course** — AI generates sections, lessons, practice problems, and a final exam tailored to your gaps
+5. **Study and practice** — work through lessons, take notes, solve practice problems
+6. **Take the final exam** — demonstrate your learning
+7. **Get your next course** — the system evaluates your progress and generates the next iteration
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+This loop continues indefinitely, with each course targeting your remaining gaps.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Tech Stack
 
-## Deploy on Vercel
+- **Frontend**: Next.js 16, React, TypeScript, Tailwind CSS, shadcn/ui
+- **Database**: SQLite via Prisma ORM (easily swappable to PostgreSQL)
+- **AI**: OpenAI GPT-4o with structured JSON outputs validated by Zod
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+├── app/
+│   ├── page.tsx                    # Landing / onboarding chat
+│   ├── diagnostic/[topicId]/       # Diagnostic test
+│   ├── learn/[topicId]/            # Learning workspace
+│   ├── topics/                     # Topic library
+│   └── api/                        # API routes
+│       ├── topics/                 # Topic CRUD + diagnostic
+│       ├── diagnostics/            # Diagnostic responses
+│       ├── courses/                # Course data
+│       ├── final-exams/            # Final exam responses
+│       └── notes/                  # Lesson notes
+├── components/
+│   ├── ui/                         # shadcn/ui components
+│   ├── mastery-badge.tsx           # Mastery score display
+│   └── loading-steps.tsx           # Animated loading states
+├── lib/
+│   ├── db.ts                       # Prisma client
+│   ├── ai.ts                       # OpenAI client
+│   ├── ai-service.ts               # AI service functions
+│   ├── prompts.ts                  # LLM prompt templates
+│   └── schemas.ts                  # Zod validation schemas
+└── generated/prisma/               # Generated Prisma client
+```
